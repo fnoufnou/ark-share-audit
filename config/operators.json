@@ -1,5 +1,5 @@
 {
- "_note": "Wallets that receive the operator's own cut, per pool. This list is our judgement: see METHOD.md. 'check --proof' shows what each wallet received. A pool that is not in the list is measured through the payouts of a normal voter.",
+ "_note": "Wallets that receive the operator's own cut, per pool. This list is our judgement: see METHOD.md. 'check --proof' shows what each wallet received. A pool that is not in the list is measured through the payouts of a normal voter. An empty list: we do not know the wallet, but the pool paid normal voters, so 'report' measures it through them.",
  "_fields": {
   "own_stake_elsewhere": "The voter reward of the operator's own stake goes to another wallet, so it already counts as paid to voters.",
   "by_voter_after_gap": "The pool skipped payouts and paid them later. Those months are measured through a normal voter, as one period."
@@ -20,6 +20,7 @@
   "arky": [
    "AUahWfkfr5J4tYakugRbfow7RWVTK35GPW"
   ],
+  "biz_classic": [],
   "dated": [
    "ANoNeeFDFo61XcQBYad6rEbPvfATwgjTNT"
   ],

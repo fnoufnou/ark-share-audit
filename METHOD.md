@@ -46,6 +46,7 @@ This part is in `ark_share_audit/promises.py`. dpos.info shows the promise of to
 - An operator can move its cut to a new wallet. Then the share seems to change, but the APY of the voters does not. The tool prints a line with CHECK if that happens.
 - It cannot see payments from another address than that of the delegate.
 - `report` does not measure delegates in the top 51 without a proposal, unless they are in `config/operators.json`, like arkpool and jeromepowell. We add a delegate to that list if it also pays its small voters. Some of the others pay one or two large wallets. Use `check` to see what they pay.
+- biz_classic paid its voters very different rates. In August 2026, about 90 voters got 77% of their part on average, and almost two thirds of the votes got about 1%. We show what a normal voter got. Its last payout was on September 16, 2026.
 - It cannot see changes of a promise on dpos.info before 29 December 2026.
 - Transaction fees that a delegate earns are not in the block reward. They are small. A share above 100% is shown as 100%.
 - A measured share has some noise. A difference of a few points says little.

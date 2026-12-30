@@ -391,6 +391,7 @@ def compute(a0, seats, own_cfg, src, end):
         p = Pool(u, key, dels[u]["address"], runs[u], wallets, scale, set(own_cfg["pools"].get(u, [])),
                  addresses, src, end, u in own_cfg.get("by_voter_after_gap", []))
         p.own_stake_elsewhere = u in own_cfg.get("own_stake_elsewhere", [])
+        out[u]["last_payout"] = int(p.runs[-1][0])
         out[u]["changes"] = p.changes(a0)
         out[u]["points"] = p.points(a0, [c["t"] for c in out[u]["changes"]], DAY / BLOCK_TIME / SEATS)
         last = [r[0] for r in p.runs if end - 14 * DAY <= r[0] < end]      # yield since the first payout of the last 14 days
