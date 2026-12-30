@@ -1,4 +1,7 @@
-"""What delegates promise: the shares and texts that they publish on dpos.info, and how we use them."""
+"""What delegates promise: the shares and texts that they publish on dpos.info, and how we use them.
+
+config/promises.json is our own copy, renewed every week. It is used when dpos.info does not answer, and
+it keeps the history of each promise, because dpos.info has no archive."""
 import calendar
 import datetime as dt
 import json
@@ -62,15 +65,63 @@ def fetch(tries=4):
 
 
 def fetch_text(name):
-    """The text that a delegate wrote on dpos.info. "" if there is none."""
+    """The text that a delegate wrote on dpos.info. "" if there is none, None if we could not read it."""
     try:
         return json.loads(_read(DPOS_TEXT + urllib.parse.quote(name, safe="")))["proposal"] or ""
     except urllib.error.HTTPError as e:
-        if e.code != 404:
-            log("dpos.info text of", name, "HTTP", e.code)
-    except (OSError, ValueError, KeyError) as e:
+        if e.code == 404:
+            return ""
+        log("dpos.info text of", name, "HTTP", e.code)
+    except (OSError, ValueError, KeyError, TypeError) as e:
         log("dpos.info text of", name, type(e).__name__)
-    return ""
+    return None
+
+
+def _unix_day(d):
+    return calendar.timegm(time.strptime(d, "%Y-%m-%d"))
+
+
+def _day(t):
+    return time.strftime("%Y-%m-%d", time.gmtime(t))
+
+
+class Promises:
+    """What is known about the promises: from dpos.info if it answers, else from our copy."""
+
+    def __init__(self, copy, live=None, now=None):
+        self.copy, self.live, self.now = copy, live, now or int(time.time())
+        self.shares = live["shares"] if live else {u: h[-1][1] for u, h in copy["history"].items() if h[-1][1] is not None}
+        self.source = f"dpos.info, read on {_day(self.now)}" if live else f"our copy of dpos.info from {copy['read']}, because dpos.info did not answer"
+
+    def history(self, name):
+        """[(first seen, share)], oldest first."""
+        out = [[_unix_day(d), s] for d, s in self.copy["history"].get(name, []) if s is not None]
+        share = self.shares.get(name)
+        if share is not None and (not out or out[-1][1] != share):
+            out.append([self.now, share])
+        return out
+
+    def dated(self, name):
+        """Shares with a date in the text of the delegate: [(share, from, to)]."""
+        if self.live and name in self.live["texts"]:
+            text = fetch_text(name)
+            if text is not None:
+                return dated_shares(text)
+        return [(s, _unix_day(a), _unix_day(b)) for s, a, b in self.copy["dated"].get(name, [])]
+
+
+def renew(copy, live, texts, today):
+    """The copy with the values of today in it. `texts` is {name: text, or None if it could not be read}."""
+    history = {u: [list(x) for x in h] for u, h in copy["history"].items()}
+    for u in sorted(set(history) | set(live["shares"])):
+        share, h = live["shares"].get(u), history.setdefault(u, [])
+        if not h or h[-1][1] != share:         # None: the delegate has no proposal any more
+            h.append([today, share])
+    dated = dict(copy["dated"])
+    for u, text in texts.items():
+        if text is not None:                   # keep only shares and dates, the text itself stays on dpos.info
+            dated[u] = [[s, _day(a), _day(b)] for s, a, b in dated_shares(text)]
+    return {**copy, "read": today, "history": history, "dated": {u: x for u, x in sorted(dated.items()) if x}}
 
 
 def over_time(log_, changes):
@@ -122,13 +173,13 @@ def dated_shares(text):
     return out
 
 
-def announcement(change, promise, text=""):
+def announcement(change, promise, dated=()):
     """Where the delegate made this change public: "payout memo", "dpos.info", "text on dpos.info" or None."""
     if change["says"] is not None:
         return "payout memo"
     p = at(promise, change["t"] + 21 * DAY)
     if p is not None and (change["after"] >= p - 3 if change["after"] < change["before"] else abs(change["after"] - p) <= 3):
         return "dpos.info"
-    if any(abs(s - change["after"]) <= 2 and a - 45 * DAY <= change["t"] <= b + 45 * DAY for s, a, b in dated_shares(text)):
+    if any(abs(s - change["after"]) <= 2 and a - 45 * DAY <= change["t"] <= b + 45 * DAY for s, a, b in dated):
         return "text on dpos.info"
     return None

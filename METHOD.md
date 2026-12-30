@@ -32,6 +32,9 @@ We look for the payout where the share moves to a new level that lasts about two
 
 This part is in `ark_share_audit/promises.py`. dpos.info shows the promise of today and keeps no archive. So we do this:
 
+- Every Monday we save the promised shares in `config/promises.json`, with the first day that we saw each of them. This started on 29 December 2026. From the texts of delegates we save only shares that have a date.
+- The tool reads dpos.info itself. If dpos.info does not answer, the tool uses our copy and shows the date of that copy.
+
 - If a delegate cut its share to the level that dpos.info shows now, we assume that it changed its promise on that day.
 - If the payout memo states the new share, the change counts as announced.
 - If the text of the delegate on dpos.info states the new share with a matching date, the change counts as announced.
@@ -43,7 +46,7 @@ This part is in `ark_share_audit/promises.py`. dpos.info shows the promise of to
 - An operator can move its cut to a new wallet. Then the share seems to change, but the APY of the voters does not. The tool prints a line with CHECK if that happens.
 - It cannot see payments from another address than that of the delegate.
 - `report` does not measure delegates in the top 51 without a proposal, unless they are in `config/operators.json`, like arkpool. Some of the others do pay some voters. Use `check` to see what they pay.
-- It cannot see changes of a promise on dpos.info before the first time we read it.
+- It cannot see changes of a promise on dpos.info before 29 December 2026.
 - Transaction fees that a delegate earns are not in the block reward. They are small. A share above 100% is shown as 100%.
 - A measured share has some noise. A difference of a few points says little.
 

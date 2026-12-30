@@ -14,6 +14,7 @@ from .chain import BLOCK_REWARD, DAY, PUBLIC_API, SEATS, USER_AGENT, Chain, conn
 
 CONFIG = os.path.join(os.path.dirname(os.path.dirname(os.path.abspath(__file__))), "config")
 FULL_START = "2024-07"
+PROMISES = os.path.join(CONFIG, "promises.json")
 REPORT = "https://arkecosystem.fnoufnou.com"
 
 
@@ -82,9 +83,19 @@ def setup(a):
     return client, Chain(client, start - 50 * DAY, counts), start, end
 
 
-def promised(name, dpos, changes, end):
-    share = (dpos or {}).get("shares", {}).get(name) or load(os.path.join(CONFIG, "stated.json"))["shares"].get(name)
-    return promises.over_time([[end, share]] if share else [], changes)
+def read_promises():
+    known = promises.Promises(load(PROMISES), promises.fetch())
+    if not known.live:
+        log("promises come from", known.source)
+    return known
+
+
+def promised(name, known, changes, end):
+    history = known.history(name)
+    if not history:
+        share = load(os.path.join(CONFIG, "stated.json"))["shares"].get(name)
+        history = [[end, share]] if share else []
+    return promises.over_time(history, changes)
 
 
 def public_part(result):
@@ -92,8 +103,8 @@ def public_part(result):
     return {u: {**s, "points": [{k: v for k, v in p.items() if k != "_proof"} for p in s["points"]]} for u, s in result.items()}
 
 
-def show_changes(result, promise, text):
-    rows = [[day(c["t"]), f'{c["before"]}%', f'{c["after"]}%', promises.announcement(c, promise, text) or "no announcement found", c["memo"], c["tx_change"]] for c in result["changes"]]
+def show_changes(result, promise, dated):
+    rows = [[day(c["t"]), f'{c["before"]}%', f'{c["after"]}%', promises.announcement(c, promise, dated) or "no announcement found", c["memo"], c["tx_change"]] for c in result["changes"]]
     return table(["date", "before", "after", "announced in", "payout memo", "first payout at the new share"], rows) if rows else "none"
 
 
@@ -153,9 +164,9 @@ def cmd_check(a):
     if a.name not in chain.delegates():
         raise SystemExit(f"there is no delegate with the name {a.name}")
     res = measure.compute(start, [a.name], cfg, chain, end)[a.name]
-    dpos = promises.fetch()
-    promise = promised(a.name, dpos, res["changes"], end)
-    text = promises.fetch_text(a.name) if dpos and a.name in dpos["texts"] else ""
+    known = read_promises()
+    promise = promised(a.name, known, res["changes"], end)
+    dated = known.dated(a.name)
     own = set(cfg["pools"].get(a.name, []))
     print(f"{a.name}, measured up to {clock(end)} UTC\n")
     if not res["points"]:
@@ -163,7 +174,8 @@ def cmd_check(a):
         return 0
     print(table(["from", "to", "paid share", "promised", "APY", "voters measured", "payouts"],
                 [[day(p["a"]), day(p["b"]), pct(p["share"]), pct(promises.at(promise, (p["a"] + p["b"]) / 2)), pct(p["apy"]), p["voters"], p["payouts"]] for p in res["points"]]))
-    print("\nChanges of the share:\n" + show_changes(res, promise, text))
+    print("\nChanges of the share:\n" + show_changes(res, promise, dated))
+    print(f"\nPromises: {known.source}.")
     print("\nHow we got the last value:\n" + "\n".join(calculation(res["points"][-1], own)))
     if a.proof:
         write_proof(a.proof, a.name, res, own)
@@ -173,14 +185,11 @@ def cmd_check(a):
 
 def cmd_report(a):
     client, chain, start, end = setup(a)
-    cfg, dpos = load(a.operators), promises.fetch()
-    if not dpos:
-        raise SystemExit("dpos.info gives no answer, so we do not know which delegates have a proposal")
-    stated = load(os.path.join(CONFIG, "stated.json"))["shares"]
+    cfg, known = load(a.operators), read_promises()
     dels = chain.delegates()
     ranked = sorted((d for d in dels.values() if d.get("rank")), key=lambda d: d["rank"])
     top = [d["username"] for d in ranked[:SEATS]]
-    closed = [u for u in top if u not in dpos["shares"] and u not in cfg["pools"]]      # no proposal: listed, not measured, unless we know the operator wallet
+    closed = [u for u in top if u not in known.shares and u not in cfg["pools"]]      # no proposal: listed, not measured, unless we know the operator wallet
     more = [d["username"] for d in ranked[SEATS:] if last_block(d) > end - 365 * DAY]
     log(f"{len(top) - len(closed)} delegates to measure in the top {SEATS}, {len(more)} active ones below")
     res = measure.compute(start, top + more, {**cfg, "not_public": closed}, chain, end)
@@ -191,21 +200,37 @@ def cmd_report(a):
         r, d = res[u], dels[u]
         last = r["points"][-1] if r["points"] else None
         now = last if last and u in top and last["b"] > end - 45 * DAY else None
-        promise = promised(u, dpos, r["changes"], end)
-        text = promises.fetch_text(u) if u in dpos["texts"] and r["changes"] else ""
+        promise = promised(u, known, r["changes"], end)
+        dated = known.dated(u) if r["changes"] else []
         rows.append([d["rank"], u, pct(now["share"]) if now else "not measured" if u in closed else "", f'{promise[-1][1]}%' if promise else "no proposal",
                      pct(now["apy"]) if now else "", f'{int(d["votes"]) / 1e8:,.0f}'])
-        cuts += [[day(c["t"]), u, f'{c["before"]}%', f'{c["after"]}%', promises.announcement(c, promise, text) or "no announcement found", c["memo"].replace("|", "/")] for c in r["changes"]]
+        cuts += [[day(c["t"]), u, f'{c["before"]}%', f'{c["after"]}%', promises.announcement(c, promise, dated) or "no announcement found", c["memo"].replace("|", "/")] for c in r["changes"]]
         if a.proof and res[u]["points"]:
             write_proof(a.proof, u, res[u], set(cfg["pools"].get(u, [])))
     md = lambda head, body: "\n".join("| " + " | ".join(map(str, r)) + " |" for r in [head, ["---"] * len(head)] + body)
-    text = (f"# What ARK delegates pay their voters\n\nMeasured from {day(start)} up to {clock(end)} UTC.\n\n"
+    text = (f"# What ARK delegates pay their voters\n\nMeasured from {day(start)} up to {clock(end)} UTC. Promises: {known.source}.\n\n"
             + md(["Seat", "Delegate", "Paid share now", "Promised", "APY now", "Votes (ARK)"], rows)
             + "\n\n## Changes of the share\n\n" + md(["Date", "Delegate", "Before", "After", "Announced in", "Payout memo"], sorted(cuts, reverse=True)) + "\n")
     with open(os.path.join(a.out, "report.md"), "w", encoding="utf-8") as f:
         f.write(text)
     print(text)
     print(f"Saved in {a.out}: series.json and report.md")
+    return 0
+
+
+def cmd_promises(a):
+    """Renew our copy of what dpos.info shows. Without an answer the copy stays as it is."""
+    copy, live = load(PROMISES), promises.fetch()
+    if not live:
+        raise SystemExit("dpos.info gives no answer. The copy stays as it is")
+    now = {u for u, h in copy["history"].items() if h[-1][1] is not None}
+    gone = now - set(live["shares"])
+    if len(gone) > len(now) / 4:               # more likely a fault or a change of the site than a change of mind
+        raise SystemExit(f"{len(gone)} of {len(now)} proposals are gone at once ({', '.join(sorted(gone))}). The copy stays as it is")
+    new = promises.renew(copy, live, {u: promises.fetch_text(u) for u in sorted(live["texts"])}, day(time.time()))
+    save(PROMISES, new)
+    changed = [f"{u}: {h[-2][1] if len(h) > 1 else None} -> {h[-1][1]}" for u, h in new["history"].items() if h != copy["history"].get(u)]
+    print(f"{len(live['shares'])} promises read. " + ("Changed: " + ", ".join(changed) if changed else "No changes"))
     return 0
 
 
@@ -263,6 +288,8 @@ def main(argv=None):
     p.add_argument("other", nargs="?", default=f"{REPORT}/{time.strftime('%Y-%m', time.gmtime())}/data.json", help="file or https address (default: %(default)s)")
     p.add_argument("--tolerance", type=float, default=1.0, help="difference in points that is still equal (default: %(default)s)")
     p.set_defaults(run=cmd_compare)
+    p = sub.add_parser("promises", help="renew our copy of the promises on dpos.info (this runs every week on GitHub)")
+    p.set_defaults(run=cmd_promises)
     a = ap.parse_args(argv)
     if hasattr(a, "cache"):
         os.makedirs(a.cache, exist_ok=True)
