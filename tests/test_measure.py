@@ -98,6 +98,31 @@ class Share(unittest.TestCase):
         self.assertEqual(r["points"], [])
 
 
+class FewVoters(unittest.TestCase):
+    """One large voter, two small ones and the delegate itself, which votes for itself and gets no payout."""
+
+    def chain(self, share_on, days):
+        c = InventedChain(share_on, days)
+        c.stakes = {"ALarge": 400_000.0, "ASmall1": 4.0, "ASmall2": 12.0, "APool": 6_000.0}
+        c.votes = sum(c.stakes.values())
+        paid = c.pays
+        c.pays = lambda: ((t, {a: x for a, x in pay.items() if a != "APool"}) for t, pay in paid())
+        return c
+
+    def test_small_voters_count_and_the_delegate_itself_does_not(self):
+        c = self.chain(lambda t: 0.5, 59)
+        want = 0.5 * REWARD * 365 / c.votes * 100
+        points = run(c, [OPERATOR])["points"]
+        self.assertEqual(len(points), 2)
+        for p in points:
+            self.assertAlmostEqual(p["apy"], want, delta=want / 100)
+
+    def test_a_dip_of_nine_days_is_no_change(self):
+        a, b = START + 60 * DAY, START + 69 * DAY
+        r = run(self.chain(lambda t: 0.3 if a <= t < b else 0.5, 110), [OPERATOR])
+        self.assertEqual(r["changes"], [])
+
+
 class Parts(unittest.TestCase):
     def test_wallet_is_rebuilt_backwards(self):
         w = measure.Wallet({"bal": 70.0, "vote": KEY, "tx": [(300, -30.0, None), (200, 50.0, None), (100, -1.0, ["+" + KEY])]})

@@ -13,6 +13,8 @@ from .chain import BLOCK_REWARD, BLOCK_TIME, SEATS, log, pmap
 
 DAY = 86400
 MIN_STAKE = 100        # ARK; smaller voters are left out of the median
+TINY_STAKE = 0.5       # ARK; used instead if a delegate has fewer than two voters above MIN_STAKE
+FEW_VOTERS = 25        # a delegate with fewer voters: read all of them, also the small ones
 BIG_STAKE = 100_000    # ARK; larger voters are not a normal voter
 READ_STAKE = 500       # ARK; voters from this size count one by one in the vote total
 WORKERS = 16
@@ -169,7 +171,7 @@ class Pool:
             paid.update(r[1])
         k = max(4, int(days / 3))
         ticks = [ta + (i + 0.5) * (tb - ta) / k for i in range(k)]
-        rates, votes, outside, seen = [], 0.0, [], []
+        rates, tiny, votes, outside, seen = [], [], 0.0, [], []
         for a, w in self.w.items():
             stake = sum(w.balance(t) for t in ticks if w.vote(t) == self.key) / k
             if stake <= 0:
@@ -178,12 +180,17 @@ class Pool:
             rate = paid.get(a, 0) / stake * 36500 / days
             if a not in paid or a in self.delegates:
                 outside.append((rate, stake))
-            counted = a not in self.own and stake >= MIN_STAKE and w.stayed(self.key, ta - DAY if before and not start else ta, tb)
-            if counted:
-                rates.append((rate, stake))
-            seen.append((a, stake, paid.get(a, 0), rate, counted))
+            # the address of the delegate itself often votes too, and gets no payout: it is not a voter to measure
+            fits = a not in self.own and a != self.address and stake >= TINY_STAKE and w.stayed(self.key, ta - DAY if before and not start else ta, tb)
+            if fits:
+                (rates if stake >= MIN_STAKE else tiny).append((rate, stake))
+            seen.append((a, stake, paid.get(a, 0), rate, fits))
+        least = MIN_STAKE
         if len(rates) < 2:
+            rates, least = rates + tiny, TINY_STAKE
+        if len(rates) < (1 if self.own else 2):      # with a known operator wallet, one voter is enough for the yield
             return None
+        seen = [(a, st, got, rate, fits and st >= least) for a, st, got, rate, fits in seen]
         normal = [x for x in rates if x[1] <= BIG_STAKE]
         apy = weighted_median(normal if len(normal) > 1 else rates)
         # voters outside the payout: paid nothing, or a delegate wallet that is paid next to nothing
@@ -269,6 +276,11 @@ class Pool:
                 if last["says"] is not None and c["says"] is None:
                     c.update({k: last[k] for k in ("memo", "says", "memo_t", "tx")})
             done.append(c)
+        if self.own:                           # a few odd weeks, and then the old level again: not a change of the share
+            for c in list(done):
+                old = [v for q, v in lv if c["t"] - 45 * DAY <= q < c["t"] - 16 * DAY]
+                if len(old) > 2 and abs(statistics.median(old) - c["after"]) < 4 <= abs(c["before"] - c["after"]):
+                    done = [x for x in done if x is not c and not c["t"] - 21 * DAY < x["t"] < c["t"]]
         return [c for c in done if abs(c["before"] - c["after"]) >= 4]
 
     def points(self, a0, cuts, expected_day):
@@ -352,7 +364,7 @@ def compute(a0, seats, own_cfg, src, end):
 
     keys = {dels[u]["publicKey"] for u in paying}
     addresses = {d["address"] for d in dels.values()}
-    read = {a for v in current.values() for a, b in v.items() if b >= READ_STAKE}
+    read = {a for v in current.values() for a, b in v.items() if b >= READ_STAKE or len(v) < FEW_VOTERS}
     read |= {a for a, v in src.vote_txs() if any(x[1:] in keys for x in v)}
     for u in paying:                          # receivers of 97% of each month's payouts
         per = collections.defaultdict(collections.Counter)

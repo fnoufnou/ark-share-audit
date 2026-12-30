@@ -8,7 +8,7 @@ We read everything that the address of a delegate sent. Transactions within six 
 
 ## 2. Votes over time
 
-The API gives the balance and the vote of a wallet as they are today. We read all transactions of each voter and work backwards, so we know its balance and its vote at any moment. We do this one by one for voters with 500 ARK or more, for wallets that changed their vote, and for the wallets that got most of the payouts. Smaller voters are counted together.
+The API gives the balance and the vote of a wallet as they are today. We read all transactions of each voter and work backwards, so we know its balance and its vote at any moment. We do this one by one for voters with 500 ARK or more, for wallets that changed their vote, and for the wallets that got most of the payouts. Smaller voters are counted together. If a delegate has fewer than 25 voters, we read all of them.
 
 ## 3. Paid share
 
@@ -22,11 +22,11 @@ The first way looks at what was paid out. If a delegate keeps a part of the rewa
 
 ## 4. APY
 
-We take voters that kept their vote for the full period and hold 100 to 100,000 ARK. For each one we divide what it received by its average stake, and turn that into a yearly rate. The APY is the middle value by stake: half of the stake gets this rate or less. Rewards that a voter could earn on its rewards are not included.
+We take voters that kept their vote for the full period and hold 100 to 100,000 ARK. If there are not two voters above 100 ARK, smaller voters count too, from 0.5 ARK. The address of the delegate itself does not count. For each one we divide what it received by its average stake, and turn that into a yearly rate. The APY is the middle value by stake: half of the stake gets this rate or less. Rewards that a voter could earn on its rewards are not included.
 
 ## 5. Changes of the share
 
-We look for the payout where the share moves to a new level that lasts about two weeks. We measure the days before and after that payout apart. Changes below about 5 points can be missed, and are often noise.
+We look for the payout where the share moves to a new level that lasts about two weeks. We measure the days before and after that payout apart. Changes below about 5 points can be missed, and are often noise. If a share is different for less than three weeks and then goes back, we do not count it as a change.
 
 ## 6. Promise and announcement
 
@@ -45,7 +45,7 @@ This part is in `ark_share_audit/promises.py`. dpos.info shows the promise of to
 - It cannot see who owns a wallet. The list of operator wallets is our judgement. We look at wallets that receive much more than a voter with the same stake would get.
 - An operator can move its cut to a new wallet. Then the share seems to change, but the APY of the voters does not. The tool prints a line with CHECK if that happens.
 - It cannot see payments from another address than that of the delegate.
-- `report` does not measure delegates in the top 51 without a proposal, unless they are in `config/operators.json`, like arkpool. Some of the others do pay some voters. Use `check` to see what they pay.
+- `report` does not measure delegates in the top 51 without a proposal, unless they are in `config/operators.json`, like arkpool and jeromepowell. We add a delegate to that list if it also pays its small voters. Some of the others pay one or two large wallets. Use `check` to see what they pay.
 - It cannot see changes of a promise on dpos.info before 29 December 2026.
 - Transaction fees that a delegate earns are not in the block reward. They are small. A share above 100% is shown as 100%.
 - A measured share has some noise. A difference of a few points says little.
