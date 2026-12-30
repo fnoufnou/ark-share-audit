@@ -116,6 +116,7 @@ class FewVoters(unittest.TestCase):
         self.assertEqual(len(points), 2)
         for p in points:
             self.assertAlmostEqual(p["apy"], want, delta=want / 100)
+            self.assertEqual({v[0] for v in p["_proof"]["voters"] if v[4]}, {"ASmall1", "ASmall2"})
 
     def test_a_dip_of_nine_days_is_no_change(self):
         a, b = START + 60 * DAY, START + 69 * DAY

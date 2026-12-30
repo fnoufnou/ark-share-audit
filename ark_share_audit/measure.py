@@ -190,8 +190,9 @@ class Pool:
             rates, least = rates + tiny, TINY_STAKE
         if len(rates) < (1 if self.own else 2):      # with a known operator wallet, one voter is enough for the yield
             return None
-        seen = [(a, st, got, rate, fits and st >= least) for a, st, got, rate, fits in seen]
         normal = [x for x in rates if x[1] <= BIG_STAKE]
+        most = BIG_STAKE if len(normal) > 1 else float("inf")
+        seen = [(a, st, got, rate, fits and least <= st <= most) for a, st, got, rate, fits in seen]
         apy = weighted_median(normal if len(normal) > 1 else rates)
         # voters outside the payout: paid nothing, or a delegate wallet that is paid next to nothing
         unpaid = sum(st for v, st in outside if v < 0.1 * apy)

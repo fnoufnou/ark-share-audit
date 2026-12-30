@@ -152,7 +152,7 @@ def write_proof(folder, name, result, own):
         with open(os.path.join(d, "voters.csv"), "w", newline="", encoding="utf-8") as f:
             w = csv.writer(f)
             w.writerow(["wallet", "average_stake_ark", "received_ark", "yearly_rate_percent", "used_for_apy", "operator_wallet"])
-            w.writerows([a, f"{st:.2f}", f"{got:.8f}", f"{rate:.3f}", "yes" if use and st <= measure.BIG_STAKE else "", "yes" if a in own else ""]
+            w.writerows([a, f"{st:.2f}", f"{got:.8f}", f"{rate:.3f}", "yes" if use else "", "yes" if a in own else ""]
                         for a, st, got, rate, use in sorted(q["voters"], key=lambda x: -x[1]))
         with open(os.path.join(d, "calculation.txt"), "w", encoding="utf-8") as f:
             f.write("\n".join(calculation(p, own)) + "\n")
@@ -173,7 +173,7 @@ def cmd_check(a):
         print("No share to measure in this period: no payouts to three or more wallets, or not enough blocks.")
         return 0
     print(table(["from", "to", "paid share", "promised", "APY", "voters measured", "payouts"],
-                [[day(p["a"]), day(p["b"]), pct(p["share"]), pct(promises.at(promise, (p["a"] + p["b"]) / 2)), pct(p["apy"]), p["voters"], p["payouts"]] for p in res["points"]]))
+                [[day(p["a"]), day(p["b"]), pct(p["share"]), pct(promises.at(promise, (p["a"] + p["b"]) / 2)) or "N/A", pct(p["apy"]), p["voters"], p["payouts"]] for p in res["points"]]))
     print("\nChanges of the share:\n" + show_changes(res, promise, dated))
     print(f"\nPromises: {known.source}.")
     print("\nHow we got the last value:\n" + "\n".join(calculation(res["points"][-1], own)))
@@ -202,7 +202,7 @@ def cmd_report(a):
         now = last if last and u in top and last["b"] > end - 45 * DAY else None
         promise = promised(u, known, r["changes"], end)
         dated = known.dated(u) if r["changes"] else []
-        rows.append([d["rank"], u, pct(now["share"]) if now else "not measured" if u in closed else "", f'{promise[-1][1]}%' if promise else "no proposal",
+        rows.append([d["rank"], u, pct(now["share"]) if now else "not measured" if u in closed else "", f'{promise[-1][1]}%' if promise else "N/A",
                      pct(now["apy"]) if now else "", f'{int(d["votes"]) / 1e8:,.0f}'])
         cuts += [[day(c["t"]), u, f'{c["before"]}%', f'{c["after"]}%', promises.announcement(c, promise, dated) or "no announcement found", c["memo"].replace("|", "/")] for c in r["changes"]]
         if a.proof and res[u]["points"]:

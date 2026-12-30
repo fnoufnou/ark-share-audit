@@ -46,7 +46,7 @@ Result: 49.1%.
 ```
 
 - **Paid share** is the part of the block rewards that went to voters.
-- **Promised** is the share that the delegate shows on dpos.info.
+- **Promised** is the share that the delegate shows on dpos.info or in the memo of its payouts. N/A means that we found no public promise.
 - **APY** is what a normal voter earned, as a yearly rate.
 
 You can add two options to the command:
