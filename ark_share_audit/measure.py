@@ -269,7 +269,7 @@ class Pool:
                 if last["says"] is not None and c["says"] is None:
                     c.update({k: last[k] for k in ("memo", "says", "memo_t", "tx")})
             done.append(c)
-        return [c for c in done if abs(c["before"] - c["after"]) >= 3]
+        return [c for c in done if abs(c["before"] - c["after"]) >= 4]
 
     def points(self, a0, cuts, expected_day):
         """One measured point per month, or per part of a month between two changes."""

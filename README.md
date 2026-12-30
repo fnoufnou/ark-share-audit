@@ -50,7 +50,7 @@ Add `--since 2024-07` to go further back.
 python3 -m ark_share_audit report --since 2024-07 --out out
 ```
 
-This reads the full history and takes about half an hour, because the public API allows 200 requests a minute. Without `--since` it measures last month and this month. The results are in `out/report.md` and `out/series.json`. If the run stops, start the same command again: it goes on where it was.
+This reads the full history and takes about two hours, because the public API allows 200 requests a minute. Without `--since` it measures last month and this month. The results are in `out/report.md` and `out/series.json`. If the run stops, start the same command again: it goes on where it was.
 
 ## Compare your result with ours
 
@@ -76,14 +76,6 @@ export ARK_API_PER_MINUTE=900
 ```
 
 The tool uses your node only if it answers and is in sync. If one request fails twice, the public API answers it. Block counts always come from the public API, because a node can estimate totals.
-
-## Keep a report up to date
-
-```
-python3 -m ark_share_audit report --update --out out
-```
-
-The first run reads the full history. Later runs keep the older values in `out/series.json` and measure only last month and this month.
 
 ## Use it in your own report
 

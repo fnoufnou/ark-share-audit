@@ -170,32 +170,6 @@ def cmd_check(a):
     return 0
 
 
-def to_measure(old, names, end, listed=()):
-    """([(start, delegates)], start of the new period) for an update: new delegates in full, all others from last month.
-
-    A delegate that is in the list of operator wallets but has no values yet counts as new."""
-    known = {u for u, s in (old or {}).get("seats", {}).items() if s["points"] or u not in listed}
-    recent = measure.ts(measure.month_of(measure.ts(measure.month_of(end)) - 5 * DAY))
-    if old and old["end"] < recent + 20 * DAY:          # updates were missed: go back to the last one
-        recent = measure.ts(measure.month_of(old["end"] - 20 * DAY))
-    todo = [(measure.ts(FULL_START), [u for u in names if u not in known]), (recent, [u for u in names if u in known])]
-    return [(t, us) for t, us in todo if us], recent
-
-
-def merged(old, new, recent):
-    """The saved table with the new values in it. Values from before the new period stay as they are."""
-    seats = dict((old or {}).get("seats", {}))
-    for u, n in new.items():
-        if u not in seats or not seats[u]["points"]:
-            seats[u] = n
-            continue
-        o = seats[u]
-        seats[u] = {**o, "forged": {**o["forged"], **n["forged"]}, "recent": n.get("recent"),
-                    "points": [p for p in o["points"] if p["a"] < recent] + n["points"],
-                    "changes": [c for c in o["changes"] if c["t"] < recent] + n["changes"]}
-    return seats
-
-
 def cmd_report(a):
     client, chain, start, end = setup(a)
     cfg, dpos = load(a.operators), promises.fetch()
@@ -208,24 +182,12 @@ def cmd_report(a):
     closed = [u for u in top if u not in dpos["shares"] and u not in cfg["pools"]]      # no proposal: listed, not measured, unless we know the operator wallet
     more = [d["username"] for d in ranked[SEATS:] if last_block(d) > end - 365 * DAY]
     log(f"{len(top) - len(closed)} delegates to measure in the top {SEATS}, {len(more)} active ones below")
-    path = os.path.join(a.out, "series.json")
-    old = load(path) if a.update and os.path.exists(path) else None
-    res = {}
-    if a.update:
-        todo, recent = to_measure(old, top + more, end, cfg["pools"])
-        for begin, names in todo:
-            res.update(measure.compute(begin, names, {**cfg, "not_public": closed}, Chain(client, begin - 50 * DAY, chain.counts), end))
-        seats = merged(old, public_part(res), recent)
-        whole = {u: seats[u] for u in top + more}
-    else:
-        res = whole = measure.compute(start, top + more, {**cfg, "not_public": closed}, chain, end)
-        seats = public_part(res)
+    res = measure.compute(start, top + more, {**cfg, "not_public": closed}, chain, end)
     os.makedirs(a.out, exist_ok=True)
-    save(path, {"end": end, "seats": seats})
-    first = min([p["a"] for u in top + more for p in whole[u]["points"]], default=start)
+    save(os.path.join(a.out, "series.json"), {"end": end, "seats": public_part(res)})
     rows, cuts = [], []
-    for u in top + [u for u in more if whole[u]["points"]]:
-        r, d = whole[u], dels[u]
+    for u in top + [u for u in more if res[u]["points"]]:
+        r, d = res[u], dels[u]
         last = r["points"][-1] if r["points"] else None
         now = last if last and u in top and last["b"] > end - 45 * DAY else None
         promise = promised(u, dpos, r["changes"], end)
@@ -236,7 +198,7 @@ def cmd_report(a):
         if a.proof and res[u]["points"]:
             write_proof(a.proof, u, res[u], set(cfg["pools"].get(u, [])))
     md = lambda head, body: "\n".join("| " + " | ".join(map(str, r)) + " |" for r in [head, ["---"] * len(head)] + body)
-    text = (f"# What ARK delegates pay their voters\n\nMeasured from {day(first)} up to {clock(end)} UTC.\n\n"
+    text = (f"# What ARK delegates pay their voters\n\nMeasured from {day(start)} up to {clock(end)} UTC.\n\n"
             + md(["Seat", "Delegate", "Paid share now", "Promised", "APY now", "Votes (ARK)"], rows)
             + "\n\n## Changes of the share\n\n" + md(["Date", "Delegate", "Before", "After", "Announced in", "Payout memo"], sorted(cuts, reverse=True)) + "\n")
     with open(os.path.join(a.out, "report.md"), "w", encoding="utf-8") as f:
@@ -291,7 +253,6 @@ def main(argv=None):
     p.set_defaults(run=cmd_check)
     p = sub.add_parser("report", parents=[net, span], help=f"all delegates (use --since {FULL_START} for the full history)")
     p.add_argument("--out", default="out", help="folder for series.json and report.md (default: %(default)s)")
-    p.add_argument("--update", action="store_true", help=f"keep the older values in series.json and measure only last month and this month (first run: from {FULL_START})")
     p.set_defaults(run=cmd_report)
     p = sub.add_parser("compare", help="compare two results, for example yours with the published data.json")
     p.add_argument("mine", help="file or https address")
