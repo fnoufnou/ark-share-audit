@@ -285,7 +285,7 @@ def main(argv=None):
     p.set_defaults(run=cmd_report)
     p = sub.add_parser("compare", help="compare your results with the ARK Validator Report")
     p.add_argument("mine", nargs="?", default=os.path.join("results", "series.json"), help="your file (default: %(default)s)")
-    p.add_argument("other", nargs="?", default=f"{REPORT}/{time.strftime('%Y-%m', time.gmtime())}/data.json", help="file or https address (default: %(default)s)")
+    p.add_argument("other", nargs="?", default=f"{REPORT}/data.json", help="file or https address (default: %(default)s)")
     p.add_argument("--tolerance", type=float, default=1.0, help="difference in points that is still equal (default: %(default)s)")
     p.set_defaults(run=cmd_compare)
     p = sub.add_parser("promises", help="renew our copy of the promises on dpos.info (this runs every week on GitHub)")
