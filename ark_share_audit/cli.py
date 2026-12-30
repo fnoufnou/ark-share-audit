@@ -14,6 +14,7 @@ from .chain import BLOCK_REWARD, DAY, PUBLIC_API, SEATS, USER_AGENT, Chain, conn
 
 CONFIG = os.path.join(os.path.dirname(os.path.dirname(os.path.abspath(__file__))), "config")
 FULL_START = "2024-07"
+REPORT = "https://arkecosystem.fnoufnou.com"
 
 
 def day(t):
@@ -220,10 +221,13 @@ def cmd_compare(a):
             with urllib.request.urlopen(urllib.request.Request(x, headers={"User-Agent": USER_AGENT}), timeout=40) as r:
                 return json.load(r)
         return load(x)
-    one, two = points_of(read(a.mine)), points_of(read(a.other))
+    try:
+        one, two = points_of(read(a.mine)), points_of(read(a.other))
+    except (OSError, ValueError) as e:
+        raise SystemExit(f"cannot read the results: {e}. Run `report` first, or name both files") from None
     both = sorted(set(one) & set(two))
     if not both:
-        raise SystemExit("no period is in both files: use the same --until and --since")
+        raise SystemExit("no period is in both files: use the same --since")
     # the first period of a file can start later than in the other file, so compare only equal periods
     both = [k for k in both if abs(one[k]["a"] - two[k]["a"]) < DAY]
     off = [k for k in both if abs(one[k]["share"] - two[k]["share"]) > a.tolerance or abs((one[k]["apy"] or 0) - (two[k]["apy"] or 0)) > a.tolerance]
@@ -247,16 +251,16 @@ def main(argv=None):
     span = argparse.ArgumentParser(add_help=False)
     span.add_argument("--since", type=month, help="first month, YYYY-MM (default: last month)")
     span.add_argument("--operators", default=os.path.join(CONFIG, "operators.json"), help="your own list of operator wallets")
-    span.add_argument("--proof", metavar="DIR", help="write every payout and voter behind the values to this folder")
+    span.add_argument("--proof", nargs="?", const="proof", metavar="FOLDER", help="write every payout and voter behind the values to this folder (default: proof)")
     p = sub.add_parser("check", parents=[net, span], help="one delegate, with the calculation")
     p.add_argument("name", help="name of the delegate")
     p.set_defaults(run=cmd_check)
     p = sub.add_parser("report", parents=[net, span], help=f"all delegates (use --since {FULL_START} for the full history)")
-    p.add_argument("--out", default="out", help="folder for series.json and report.md (default: %(default)s)")
+    p.add_argument("--out", default="results", metavar="FOLDER", help="folder for series.json and report.md (default: %(default)s)")
     p.set_defaults(run=cmd_report)
-    p = sub.add_parser("compare", help="compare two results, for example yours with the published data.json")
-    p.add_argument("mine", help="file or https address")
-    p.add_argument("other", help="file or https address")
+    p = sub.add_parser("compare", help="compare your results with the ARK Validator Report")
+    p.add_argument("mine", nargs="?", default=os.path.join("results", "series.json"), help="your file (default: %(default)s)")
+    p.add_argument("other", nargs="?", default=f"{REPORT}/{time.strftime('%Y-%m', time.gmtime())}/data.json", help="file or https address (default: %(default)s)")
     p.add_argument("--tolerance", type=float, default=1.0, help="difference in points that is still equal (default: %(default)s)")
     p.set_defaults(run=cmd_compare)
     a = ap.parse_args(argv)

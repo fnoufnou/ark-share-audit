@@ -46,3 +46,22 @@ This part is in `ark_share_audit/promises.py`. dpos.info shows the promise of to
 - It cannot see changes of a promise on dpos.info before the first time we read it.
 - Transaction fees that a delegate earns are not in the block reward. They are small. A share above 100% is shown as 100%.
 - A measured share has some noise. A difference of a few points says little.
+
+## Use your own node
+
+The API is a setting. Put the address of your own relay in the environment, or add `--api` and `--per-minute` to a command:
+
+```
+export ARK_API=http://127.0.0.1:4003/api
+export ARK_API_PER_MINUTE=900
+```
+
+The tool uses your node only if it answers and is in sync. If one request fails twice, the public API answers it. Block counts always come from the public API, because a node can estimate totals.
+
+## Run the tests
+
+```
+python3 -m unittest discover -s tests -t .
+```
+
+The tests build an invented chain with a known share, and check that the measurement finds it.

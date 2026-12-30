@@ -2,95 +2,88 @@
 
 Check for yourself what ARK delegates pay their voters.
 
-Every delegate on ARK can promise a share of its block reward. The chain shows what it really pays. This tool reads the public ARK API, measures the share, and shows the full calculation. It uses the same method as the ARK Validator Report, so you can repeat the figures in that report, or prove them wrong.
+Public delegates in ARK can voluntarily share part of their block rewards with voters. The shared percentage is commonly announced through third-party websites like [dpos.info](https://dpos.info). This tool reads the ARK blockchain and shows what a delegate really pays, with the full calculation.
 
-You need Python 3.10 or later. There is nothing to install.
+The [ARK Validator Report](https://arkecosystem.fnoufnou.com) uses this tool to compare what delegates promise with what they pay. The code is public, so you can verify the figures of the report.
+
+## Install
+
+You need [Python](https://www.python.org/downloads/) 3.10 or later and [Git](https://git-scm.com/downloads). Open a terminal and run:
 
 ```
 git clone https://github.com/fnoufnou/ark-share-audit
 cd ark-share-audit
-python3 -m ark_share_audit check hash
 ```
+
+That is all. Run the commands below from this folder.
 
 ## Check one delegate
 
 ```
-python3 -m ark_share_audit check hash --proof proof
+python3 -m ark_share_audit check DELEGATE
 ```
 
-This takes about two minutes. You get the paid share and the APY per month, every change of the share, and the calculation behind the last value:
+Replace `DELEGATE` with the name of the delegate that you want to check. For example, for the delegate strakefoundation:
+
+```
+python3 -m ark_share_audit check strakefoundation
+```
+
+After about two minutes you see what the delegate paid last month and this month, and how we got there:
 
 ```
 from        to          paid share  promised  APY    voters measured  payouts
-2026-11-01  2026-12-01  75.2%       75.0%     11.7%  74               35
-2026-12-01  2026-12-29  75.2%       75.0%     11.7%  72               33
+2026-11-01  2026-12-01  48.8%       50.0%     12.5%  29               30
+2026-12-01  2026-12-30  49.1%       50.0%     12.5%  29               30
 
 How we got the last value:
-Period 2026-11-30 06:04 to 2026-12-29 22:22 UTC, 33 payouts.
-Paid in total: 12,560.89 ARK. The block reward in the same time was about 12,561 ARK, so 100% was paid out.
-To the operator, wallet AFvCP142yhpr2CP8LUBMWuidnjgnsMV8FJ: 3,221.53 ARK.
-Part that did not go to the operator: 1 - 3,221.53 / 12,560.89 = 74.35%.
-These wallets also hold 1.07% of the votes and earn the voter reward on them: 74.35% / (1 - 0.0107) = 75.16%.
-Result: 75.2%.
+Period 2026-11-30 05:55 to 2026-12-29 23:59 UTC, 30 payouts.
+Paid in total: 12,613.47 ARK. The block reward in the same time was about 12,600 ARK, so 100% was paid out.
+To the operator, wallet ANfX5LRDsD1BYA9zRABJdtCY8mnonJYwKp: 6,410.43 ARK.
+To the operator, wallet AeENud7rvTJRatQeBLwje8Hv5P6Uw62cLc: 6.65 ARK.
+Part that did not go to the operator: 1 - 6,417.08 / 12,613.47 = 49.13%.
+Result: 49.1%.
 ```
 
-With `--proof` you also get a folder per period:
+- **Paid share** is the part of the block rewards that went to voters.
+- **Promised** is the share that the delegate shows on dpos.info.
+- **APY** is what a normal voter earned, as a yearly rate.
 
-- `payouts.csv` has every payment, with its time and memo.
-- `voters.csv` has every voter, with its average stake, what it received and its yearly rate.
-- `calculation.txt` has the sum in words.
+You can add two options to the command:
 
-You can repeat the sum in a spreadsheet, and look up each payment in an ARK explorer.
+| Option | What it does |
+| --- | --- |
+| `--since YYYY-MM` | Starts at an earlier month. For example, `--since 2025-01` starts in January 2025. |
+| `--proof` | Saves every payment and every voter as spreadsheet files in the folder `proof`, so you can repeat the calculation. |
 
-Add `--since 2024-07` to go further back.
+An example with both options:
+
+```
+python3 -m ark_share_audit check strakefoundation --since 2025-01 --proof
+```
 
 ## Check all delegates
 
 ```
-python3 -m ark_share_audit report --since 2024-07 --out out
+python3 -m ark_share_audit report --since 2024-07
 ```
 
-This reads the full history and takes about two hours, because the public API allows 200 requests a minute. Without `--since` it measures last month and this month. The results are in `out/report.md` and `out/series.json`. If the run stops, start the same command again: it goes on where it was.
+This measures the same period as the ARK Validator Report, from July 2024 until today. It takes about two hours, because the public ARK API limits the number of requests. If it stops, run the same command again and it continues where it was.
 
-## Compare your result with ours
+You find the results in the folder `results`. Open `report.md` to read them.
+
+To compare your results with the report:
 
 ```
-python3 -m ark_share_audit compare out/series.json data.json
+python3 -m ark_share_audit compare
 ```
 
-`data.json` is the data file of the report. Measure up to the same moment as the report: use the number behind `measured` in that file, for example `--until 1798578805`. The tool lists every period that differs by more than one point.
+This lists every month where your figures and the report differ by more than one percentage point.
 
 ## Do you see something wrong?
 
-Please open an issue. One file holds our own judgement, so look there first: `config/operators.json`. It lists the wallets that we count as the operator's own cut. If a wallet should not be there, or if one is missing, the share is wrong. To test your own version, copy the file, change it and add `--operators my-list.json`.
+Please [open an issue](https://github.com/fnoufnou/ark-share-audit/issues). The most likely cause is the list of wallets in [config/operators.json](config/operators.json). These are the wallets that we think belong to the delegates themselves. What they receive does not count as paid to voters.
 
-[METHOD.md](METHOD.md) explains each step, and what the tool cannot see.
-
-## Use your own node
-
-The API is a setting. Put the address of your own relay in the environment, or add `--api` and `--per-minute` to a command:
-
-```
-export ARK_API=http://127.0.0.1:4003/api
-export ARK_API_PER_MINUTE=900
-```
-
-The tool uses your node only if it answers and is in sync. If one request fails twice, the public API answers it. Block counts always come from the public API, because a node can estimate totals.
-
-## Use it in your own report
-
-`measure.compute(start, names, operators, chain, end)` returns all values as plain Python objects. `cmd_report` in `ark_share_audit/cli.py` shows how to call it.
-
-## Tests
-
-```
-python3 -m unittest discover -s tests -t .
-```
-
-The tests build an invented chain with a known share, and check that the measurement finds it.
-
-## Who made this
-
-fnoufnou, using plenty of AI. fnoufnou is an ARK delegate too, so check the code and do not take our word for it. This tool is not affiliated with ARK and is not financial advice. The tool only reads public data. It never asks for a passphrase.
+[METHOD.md](METHOD.md) explains each step of the calculation, what the tool cannot see, and how to use your own ARK node.
 
 [MIT licence](LICENSE)
