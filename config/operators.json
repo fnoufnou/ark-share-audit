@@ -1,0 +1,72 @@
+{
+ "_note": "Wallets that receive the operator's own cut, per pool. This list is our judgement: see METHOD.md. 'check --proof' shows what each wallet received. A pool that is not in the list is measured through the payouts of a normal voter.",
+ "_fields": {
+  "own_stake_elsewhere": "The voter reward of the operator's own stake goes to another wallet, so it already counts as paid to voters.",
+  "by_voter_after_gap": "The pool skipped payouts and paid them later. Those months are measured through a normal voter, as one period."
+ },
+ "pools": {
+  "arkmoon": [
+   "AJ8UDXxkkGbAUpr6VwcCugdgSJAvPEZ5Xv",
+   "AJQBdprskX4hJkVezCieSfjH93VUGwnwTX"
+  ],
+  "arkpool": [
+   "AJrh5PVUo6MF3SoDXLAZJfiuHuouHHVANV",
+   "AXiBS2jB123NHGzdmgD9Yav62wiKMijP7w",
+   "Ab9UymiScN9GKtN2V3xtqHz2FXnu8BpSFw"
+  ],
+  "arky": [
+   "AUahWfkfr5J4tYakugRbfow7RWVTK35GPW"
+  ],
+  "dated": [
+   "ANoNeeFDFo61XcQBYad6rEbPvfATwgjTNT"
+  ],
+  "deadblock": [
+   "AZk6f211yawTZu6nRDJ2txkhcYoe12M5tb"
+  ],
+  "del": [
+   "AK65hKTJL41T1KvNatC8u1K5qXJYysprKL",
+   "AXTDRJjnsps8RqFtqy9nt5dFbn7aBFc3vp",
+   "AaNPDQrKb6HmLm6U5QeBKRJ8opMtDkUgX4"
+  ],
+  "dev51": [
+   "AHFrLYEfm1s4uGeeAAQxnzZDZjGY4WKXQH"
+  ],
+  "dutch_pool": [
+   "AKYoS2r5aZrd2DMAxNFzqCGyu6B6zMrk5n"
+  ],
+  "geops": [
+   "AN9NiarjAVwGiaXPjM9dxJZEEBC93txSup"
+  ],
+  "hash": [
+   "AFvCP142yhpr2CP8LUBMWuidnjgnsMV8FJ"
+  ],
+  "itsanametoo": [
+   "ALPpyf4fCGYvQYvoWSpHS6oBZY6y4iKxy3",
+   "ARyNwFj7nQUCip5gYt4gSWG6F8evL93eBL"
+  ],
+  "kaos": [
+   "Ac8WfNm2fE6X4hXJdtmUopiAXo2vStUGrp"
+  ],
+  "nodezilla": [
+   "Aab787tKZiEDJPqDxQt5bV1GnNeE1nMzPn"
+  ],
+  "ravelou": [
+   "AULJtwgCz4qvq9DGN4dHY9mikL5Sj5C3AG"
+  ],
+  "strakefoundation": [
+   "ANfX5LRDsD1BYA9zRABJdtCY8mnonJYwKp",
+   "AeENud7rvTJRatQeBLwje8Hv5P6Uw62cLc"
+  ],
+  "umbrella": [
+   "AFrpqysYvAPnBLTE6QY2g3cJgoM7wsM5F4",
+   "AbLx158XZSACF2DMgzYYetgfvvcCu9zoJq",
+   "AcD5wZbyaZd7pD94Lu9WG6GU6WuGxcmUPU"
+  ]
+ },
+ "own_stake_elsewhere": [
+  "strakefoundation"
+ ],
+ "by_voter_after_gap": [
+  "ravelou"
+ ]
+}
